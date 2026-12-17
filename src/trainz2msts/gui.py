@@ -101,6 +101,9 @@ class ConverterWindow(tk.Tk):
                 info = archive.info
                 assert info is not None
                 self.assets = info.assets
+                self.selected_is_route = False
+                self.terrain_button.configure(state="disabled")
+                self.export_button.configure(state="disabled")
                 self.archive_path = path
                 self.asset_tree.delete(*self.asset_tree.get_children())
                 for index, asset in enumerate(self.assets):
@@ -121,6 +124,7 @@ class ConverterWindow(tk.Tk):
         index = int(selection[0])
         asset = self.assets[index]
         self.selected_is_route = asset.is_route
+        self.terrain_button.configure(state="normal" if self.selected_is_route else "disabled")
         self.export_button.configure(state="normal" if self.selected_is_route else "disabled")
         report = build_inventory(asset)
         extensions = report["file_extensions"]
@@ -287,10 +291,10 @@ class ConverterWindow(tk.Tk):
                     ]
                     self.details.configure(state="normal")
                     self.details.delete("1.0", "end")
-                    self.details.insert("1.0", "\\n".join(lines))
+                    self.details.insert("1.0", "\n".join(lines))
                     self.details.configure(state="disabled")
-                    self.status.configure(text="Анализ GND 21 завершён. Это проверка рельефа, не экспорт MSTS.")
-                    messagebox.showinfo("Анализ рельефа завершён", "\\n".join(lines[:9]))
+                    self.status.configure(text="Анализ GND 21 завершён. Для создания маршрута используйте «Экспорт Open Rails».")
+                    messagebox.showinfo("Анализ рельефа завершён", "\n".join(lines[:9]))
                 elif event[0] == "convert_progress":
                     _, done, total, name = event
                     self.progress.configure(maximum=max(1, total), value=done)
@@ -343,7 +347,7 @@ class ConverterWindow(tk.Tk):
 
     def _set_buttons_state(self, state: str):
         self.extract_button.configure(state=state)
-        self.terrain_button.configure(state=state)
+        self.terrain_button.configure(state="normal" if state == "normal" and self.selected_is_route else "disabled")
         self.export_button.configure(state="normal" if state == "normal" and self.selected_is_route else "disabled")
         self.cancel_button.configure(state="normal" if state == "disabled" else "disabled")
 
