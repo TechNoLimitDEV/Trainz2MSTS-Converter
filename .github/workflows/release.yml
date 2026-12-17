@@ -61,7 +61,7 @@ jobs:
             "Trainz2MSTS-Converter.exe",
             "Trainz2MSTS-Worker.exe",
             "Trainz2MSTS-Converter-Windows.zip",
-            "Trainz2MSTS-Launcher-Setup-Windows-x64.exe",
+            "Trainz2MSTS-Launcher-Setup-Windows-x64.exe"
           )
           foreach ($name in $files) {
             $path = Join-Path "dist" $name
