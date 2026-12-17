@@ -48,7 +48,7 @@ def test_reads_baseboard_heights_for_both_gnd21_grid_types():
         assert board.sample_side == sample_side
         assert board.spacing == spacing
         assert len(board.heights) == side * side
-        assert board.height_at(2, 3) == pytest.approx(0.8)
+        assert board.height_at(2, 3) == pytest.approx(1.4)
 
 
 def test_height_field_interpolates_gnd_grid_in_metres():
@@ -56,7 +56,7 @@ def test_height_field_interpolates_gnd_grid_in_metres():
     board = parse_gnd_tile_heights(make_tile(), section)
     field = _HeightField([board])
     # GND columns map to Trainz X/south; rows map to Trainz Y/east.
-    assert field.sample(100.0, 200.0) == pytest.approx(4.0)
+    assert field.sample(100.0, 200.0) == pytest.approx(4.6)
     assert field.sample(721.0, 10.0) is None
 
 
@@ -95,9 +95,16 @@ def test_exports_a_real_openrails_terrain_route(tmp_path):
     assert report.valid_height_samples > 0
     assert report.masked_height_samples > 0
     assert report.min_height_m < report.max_height_m
+    assert report.gnd_overlap_offset_samples == 2
     assert (destination / "DemoRoute.trk").is_file()
     assert (destination / "DemoRoute.tdb").is_file()
+    trk_bytes = (destination / "DemoRoute.trk").read_bytes()
+    assert trk_bytes.startswith(b"SIMISA@@@@@@@@@@JINX0r1t______\\n\\n\\xff\\xfe")
+    trk_text = trk_bytes[34:].decode("utf-16le")
+    assert "RouteStart (" in trk_text and "SpringClear ( )" in trk_text
+    assert "TrackDB (\\n    Serial ( 0 )\\n)" in (destination / "DemoRoute.tdb").read_bytes()[34:].decode("utf-16le")
     assert (destination / "TERRTEX" / "terrain.ace").read_bytes().startswith(b"SIMISA@@@@@@@@@@")
+    assert (destination / "TERRTEX" / "microtex.ace").read_bytes().startswith(b"SIMISA@@@@@@@@@@")
     terrain_files = list((destination / "TILES").glob("*.t"))
     assert len(terrain_files) == 1
     tile_name = terrain_files[0].stem
