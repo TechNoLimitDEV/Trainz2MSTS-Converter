@@ -434,8 +434,8 @@ class Launcher(tk.Tk):
 
     def browse_source(self):
         selected = filedialog.askopenfilename(
-            title="Выберите Trainz CDP",
-            filetypes=(("Trainz CDP", "*.cdp *.chump *.cdp2"), ("Все файлы", "*.*")),
+            title="Выберите Trainz CDP или ZIP до 5 ГБ",
+            filetypes=(("Trainz CDP / ZIP", "*.cdp *.chump *.cdp2 *.zip"), ("Все файлы", "*.*")),
         )
         if selected:
             self.source_var.set(selected)
@@ -496,6 +496,11 @@ class Launcher(tk.Tk):
             messagebox.showwarning("CDP не выбран", "Укажите существующий исходный файл Trainz CDP.")
             return
         source = Path(source_text)
+        if source.suffix.lower() == ".zip":
+            if source.stat().st_size > 5_000_000_000:
+                messagebox.showwarning("ZIP", "Максимальный размер ZIP — 5 ГБ.")
+                return
+            self._log("ZIP: будут обработаны все подходящие assets. Требуется версия worker с поддержкой ZIP.")
         output_text = self.output_var.get().strip().strip('"')
         if not output_text:
             self._suggest_output()
@@ -530,7 +535,7 @@ class Launcher(tk.Tk):
                 messagebox.showwarning("Папка занята", "Папка маршрута уже существует и не пуста. Выберите другой путь.")
                 return
             output.parent.mkdir(parents=True, exist_ok=True)
-            command = [str(worker), "convert", str(source), str(output), "--asset", str(asset), "--name", source.stem]
+            command = [str(worker), "convert", str(source), str(output), "--asset", str(asset)] + ([] if source.suffix.lower() == ".zip" else ["--name", source.stem])
         else:
             messagebox.showwarning("Операция не поддерживается", "Выберите одну из доступных операций.")
             return
