@@ -55,6 +55,16 @@ def test_reads_asset_and_file_tree(tmp_path):
         assert report["required_route_files"]["mapfile.gnd (global terrain/index)"] is True
 
 
+def test_reads_single_decompressed_asset_file(tmp_path):
+    source = tmp_path / "route.cdp"
+    make_cdp(source)
+    with CdpArchive(source) as archive:
+        asset = archive.info.assets[0]
+        assert archive.read_asset_file(asset, "mapfile.gnd") == b"HELLO"
+        with pytest.raises(FileNotFoundError):
+            archive.read_asset_file(asset, "missing.gnd")
+
+
 def test_extracts_files_and_inventory(tmp_path):
     source = tmp_path / "route.cdp"
     destination = tmp_path / "output"
