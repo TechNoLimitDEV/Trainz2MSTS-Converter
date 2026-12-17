@@ -11,6 +11,7 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,30 +23,70 @@ jobs:
         env:
           TRAINZ2MSTS_REQUIRE_NATIVE: "1"
         run: python -m pip install --upgrade pip && python -m pip install -e . pyinstaller pytest
+      - name: Set version from release tag
+        shell: pwsh
+        run: |
+          $fullVersion = $env:GITHUB_REF_NAME.TrimStart('v')
+          Set-Content -Path src/trainz2msts/_build_info.py -Value ('__version__ = "' + $fullVersion + '"') -Encoding ascii
+          "APP_VERSION=$fullVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Run tests
         run: python -m pytest -q
-      - name: Build portable executable
+      - name: Compile source files
+        run: python -m compileall -q src app.py launcher.py cli_entry.py
+      - name: Build launcher
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Launcher --paths src launcher.py
+      - name: Build converter GUI
         run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Converter --paths src --hidden-import trainz2msts._lzss_native app.py
-      - name: Prepare release package
+      - name: Build command-line worker
+        run: pyinstaller --noconfirm --clean --onefile --name Trainz2MSTS-Worker --paths src --hidden-import trainz2msts._lzss_native cli_entry.py
+      - name: Build Windows setup installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
+          $iscc = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
+          $sourceDir = (Resolve-Path dist).Path
+          & $iscc "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$sourceDir" installer\setup.iss
+      - name: Prepare portable package and checksums
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-package | Out-Null
-          Copy-Item dist/Trainz2MSTS-Converter.exe release-package/
-          Copy-Item README.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md release-package/
-          Copy-Item docs release-package/docs -Recurse
-          Compress-Archive -Path release-package/* -DestinationPath dist/Trainz2MSTS-Converter-Windows.zip -Force
-          Get-FileHash dist/Trainz2MSTS-Converter.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  Trainz2MSTS-Converter.exe" } | Out-File -Encoding ascii dist/SHA256SUMS.txt
-          Get-FileHash dist/Trainz2MSTS-Converter-Windows.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  Trainz2MSTS-Converter-Windows.zip" } | Out-File -Encoding ascii -Append dist/SHA256SUMS.txt
+          Copy-Item dist\Trainz2MSTS-Launcher.exe, dist\Trainz2MSTS-Converter.exe, dist\Trainz2MSTS-Worker.exe release-package\
+          Copy-Item README.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md release-package\
+          Copy-Item docs release-package\docs -Recurse
+          Compress-Archive -Path release-package\* -DestinationPath dist\Trainz2MSTS-Converter-Windows.zip -Force
+          $files = @(
+            "Trainz2MSTS-Launcher.exe",
+            "Trainz2MSTS-Converter.exe",
+            "Trainz2MSTS-Worker.exe",
+            "Trainz2MSTS-Converter-Windows.zip",
+            "Trainz2MSTS-Launcher-Setup-Windows-x64.exe"
+          )
+          foreach ($name in $files) {
+            $path = Join-Path "dist" $name
+            if (!(Test-Path $path)) { throw "Release asset missing: $name" }
+            $hash = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+            "$hash  $name" | Out-File -FilePath dist\SHA256SUMS.txt -Encoding ascii -Append
+          }
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: Trainz2MSTS Converter ${{ github.ref_name }}
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
+            dist/Trainz2MSTS-Launcher.exe
             dist/Trainz2MSTS-Converter.exe
+            dist/Trainz2MSTS-Worker.exe
             dist/Trainz2MSTS-Converter-Windows.zip
+            dist/Trainz2MSTS-Launcher-Setup-Windows-x64.exe
             dist/SHA256SUMS.txt
           body: |
-            **Trainz2MSTS Converter — бесплатная программа.**
+            **Trainz2MSTS Converter — бесплатный проект TechNoLimitDEV.**
 
-            Перед использованием ознакомьтесь с README и документацией в архиве.
-            На текущем этапе поддерживаются анализ CDP, инвентаризация и извлечение файлов. Полная конвертация в MSTS/Open Rails ещё разрабатывается и не заявляется как готовая функция.
+            Лаунчер позволяет выбирать опубликованную версию конвертера, устанавливать несколько версий параллельно, запускать GUI или задачи CLI и проверять обновления самого лаунчера. Загрузки проверяются по SHA-256.
+
+            **Текущие функции:** чтение CDP, инвентаризация KUID и файлов, безопасное извлечение asset, анализ GND версии 21.
+
+            **Ограничение:** генерация готовых MSTS/Open Rails маршрутов пока не реализована. Не используйте извлечённые файлы как готовый конвертированный маршрут.
