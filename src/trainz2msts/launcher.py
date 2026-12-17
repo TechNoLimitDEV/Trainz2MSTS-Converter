@@ -361,8 +361,7 @@ class Launcher(tk.Tk):
         self.install_button.configure(state=state)
         self.open_button.configure(state=state)
         self.run_button.configure(state=state)
-        if not value and self.update_release is not None:
-            self.update_button.configure(state="normal")
+        self.update_button.configure(state="disabled" if value or self.update_release is None else "normal")
         if status:
             self.status_var.set(status)
 
@@ -612,6 +611,7 @@ try {
             creationflags=flags,
             close_fds=True,
         )
+        self._save_settings()
         self.destroy()
 
     def _poll_events(self):

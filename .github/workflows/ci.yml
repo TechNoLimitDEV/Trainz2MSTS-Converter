@@ -46,11 +46,29 @@ jobs:
       - name: Build command-line worker preview executable
         if: runner.os == 'Windows'
         run: pyinstaller --noconfirm --clean --onefile --name Trainz2MSTS-Worker --paths src --hidden-import trainz2msts._lzss_native cli_entry.py
+      - name: Build setup installer preview
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
+          $iscc = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
+          & $iscc "/DAppVersion=0.1.0-dev" "/DSourceDir=dist" installer\setup.iss
+      - name: Build MSI installer preview
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 4.0.5
+          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
+          wix build installer\Product.wxs -d ProductVersion=0.1.0 -d SourceDir=dist -o dist\Trainz2MSTS-Launcher-Windows-x64.msi
       - name: Upload Windows preview artifacts
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: Trainz2MSTS-Windows-preview
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.msi
           if-no-files-found: error
           retention-days: 14
