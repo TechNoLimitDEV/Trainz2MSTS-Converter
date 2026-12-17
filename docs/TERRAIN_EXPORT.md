@@ -10,7 +10,7 @@
 - Интерполирует высоты на MSTS terrain grid: 256×256 samples, шаг 8 м, tile 2048×2048 м.
 - Квантует высоты в 16-битный _y.raw; в .t записываются floor и scale.
 - Отмечает точки вне существующих Trainz baseboard в _f.raw, чтобы не создавать фальшивую ровную поверхность в пропусках.
-- Генерирует структурированный SIMISA .t, пустой world .w, базовый .trk, пустую TrackDB .tdb и нейтральную TERRTEX/terrain.ace.
+- Генерирует структурированный SIMISA .t, пустой world .w, базовый .trk, пустую TrackDB .tdb и нейтральную TERRTEX/terrain.ace and microtex.ace.
 - Записывает conversion-report.json и README-CONVERSION.txt с количеством тайлов, диапазоном высот, оценкой погрешности и ограничениями.
 
 ## Запуск
@@ -36,6 +36,7 @@
         w+xxxxxx+xxxxxx.w
       TERRTEX/
         terrain.ace
+        microtex.ace
       conversion-report.json
       README-CONVERSION.txt
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import random
 import re
 import shutil
 import struct
@@ -391,7 +390,6 @@ def _validate_terrain_descriptor(data: bytes) -> None:
 def _write_ace_texture(path: Path, *, micro: bool = False) -> None:
     """Write a small uncompressed RGB ACE texture without external converters."""
     width = height = 128
-    rng = random.Random(0x54524E5A)
     pixels: list[tuple[int, int, int]] = []
     for y in range(height):
         for x in range(width):
@@ -400,7 +398,10 @@ def _write_ace_texture(path: Path, *, micro: bool = False) -> None:
                 + math.cos(2.0 * math.pi * y / height * 2.0)
                 + math.sin(2.0 * math.pi * (x + y) / width * 4.0)
             ) * 3.0
-            noise = rng.randint(-9, 9)
+            noise = int(
+                5.0 * math.sin(2.0 * math.pi * x / 16.0) * math.cos(2.0 * math.pi * y / 16.0)
+                + 2.0 * math.sin(2.0 * math.pi * (x + y) / 8.0)
+            )
             if micro:
                 base = max(0, min(255, 128 + noise * 2))
                 pixels.append((base, base, base))
