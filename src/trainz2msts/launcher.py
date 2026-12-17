@@ -259,7 +259,7 @@ class Launcher(tk.Tk):
         ttk.Label(header, text="Trainz2MSTS Converter", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             header,
-            text="Лаунчер версий • проверка обновлений • запуск подготовки маршрута Trainz",
+            text="Лаунчер версий • обновления • экспорт рельефа GND 21 в Open Rails",
             style="Sub.TLabel",
         ).pack(anchor="w", pady=(3, 0))
 
@@ -300,7 +300,7 @@ class Launcher(tk.Tk):
             settings,
             textvariable=self.task_var,
             state="readonly",
-            values=("Инвентаризация CDP", "Извлечь asset", "Проверить рельеф GND 21"),
+            values=("Инвентаризация CDP", "Извлечь asset", "Проверить рельеф GND 21", "Экспорт рельефа в Open Rails (terrain-only)"),
         )
         self.task_combo.grid(row=3, column=0, sticky="ew", pady=(3, 8))
         self.task_combo.bind("<<ComboboxSelected>>", self._on_task_changed)
@@ -325,7 +325,7 @@ class Launcher(tk.Tk):
         ttk.Checkbutton(actions, text="Проверять обновления при запуске", variable=self.auto_check_var).pack(side="left", padx=(14, 0))
         ttk.Label(
             settings,
-            text="Экспорт готового маршрута в MSTS/Open Rails пока не включён: парсеры TRK/OBS/VTX и экспортёр ещё проходят разработку и проверку.",
+            text="Экспорт GND 21 в Open Rails создаёт настоящий terrain-only маршрут. Путевая сеть, стрелки, здания, сигналы, вода и исходные смешанные текстуры пока не переносятся.",
             style="Sub.TLabel",
             wraplength=900,
         ).grid(row=5, column=0, columnspan=4, sticky="w", pady=(9, 0))
@@ -447,7 +447,12 @@ class Launcher(tk.Tk):
         if self.task_var.get() == "Извлечь asset":
             self.output_var.set(str(source.parent / f"{source.stem}-extracted"))
         else:
-            suffix = "-terrain.json" if self.task_var.get() == "Проверить рельеф GND 21" else "-inventory.json"
+            if self.task_var.get() == "Проверить рельеф GND 21":
+                suffix = "-terrain.json"
+            elif self.task_var.get() == "Экспорт рельефа в Open Rails (terrain-only)":
+                suffix = "-OpenRails"
+            else:
+                suffix = "-inventory.json"
             self.output_var.set(str(source.with_name(source.stem + suffix)))
 
     def _on_task_changed(self, _event=None):
@@ -455,6 +460,8 @@ class Launcher(tk.Tk):
             self.output_label.configure(text="Папка извлечения")
         elif self.task_var.get() == "Проверить рельеф GND 21":
             self.output_label.configure(text="JSON-отчёт рельефа")
+        elif self.task_var.get() == "Экспорт рельефа в Open Rails (terrain-only)":
+            self.output_label.configure(text="Папка Open Rails маршрута")
         else:
             self.output_label.configure(text="JSON-отчёт")
         if self.source_var.get().strip():
@@ -463,6 +470,9 @@ class Launcher(tk.Tk):
     def browse_output(self):
         if self.task_var.get() == "Извлечь asset":
             selected = filedialog.askdirectory(title="Выберите папку извлечения")
+        elif self.task_var.get() == "Экспорт рельефа в Open Rails (terrain-only)":
+            parent = filedialog.askdirectory(title="Выберите папку, где создать маршрут Open Rails")
+            selected = str(Path(parent) / f"{Path(self.source_var.get()).stem}-OpenRails") if parent else ""
         else:
             selected = filedialog.asksaveasfilename(
                 title="Сохранить JSON-отчёт",
@@ -514,6 +524,13 @@ class Launcher(tk.Tk):
             output = Path(output_text)
             output.parent.mkdir(parents=True, exist_ok=True)
             command = [str(worker), "terrain", str(source), "--asset", str(asset), "--json", str(output)]
+        elif task == "Экспорт рельефа в Open Rails (terrain-only)":
+            output = Path(output_text)
+            if output.exists() and (not output.is_dir() or any(output.iterdir())):
+                messagebox.showwarning("Папка занята", "Папка маршрута уже существует и не пуста. Выберите другой путь.")
+                return
+            output.parent.mkdir(parents=True, exist_ok=True)
+            command = [str(worker), "convert", str(source), str(output), "--asset", str(asset), "--name", source.stem]
         else:
             messagebox.showwarning("Операция не поддерживается", "Выберите одну из доступных операций.")
             return
