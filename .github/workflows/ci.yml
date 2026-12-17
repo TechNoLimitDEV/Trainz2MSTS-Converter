@@ -33,18 +33,24 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
       - name: Compile source files
-        run: python -m compileall -q src app.py
+        run: python -m compileall -q src app.py launcher.py cli_entry.py
       - name: Install PyInstaller
         if: runner.os == 'Windows'
         run: python -m pip install pyinstaller
-      - name: Build Windows preview executable
+      - name: Build launcher preview executable
+        if: runner.os == 'Windows'
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Launcher --paths src launcher.py
+      - name: Build converter preview executable
         if: runner.os == 'Windows'
         run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Converter --paths src --hidden-import trainz2msts._lzss_native app.py
-      - name: Upload Windows preview artifact
+      - name: Build command-line worker preview executable
+        if: runner.os == 'Windows'
+        run: pyinstaller --noconfirm --clean --onefile --name Trainz2MSTS-Worker --paths src --hidden-import trainz2msts._lzss_native cli_entry.py
+      - name: Upload Windows preview artifacts
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: Trainz2MSTS-Converter-windows-preview
-          path: dist/Trainz2MSTS-Converter.exe
+          name: Trainz2MSTS-Windows-preview
+          path: dist/*.exe
           if-no-files-found: error
           retention-days: 14

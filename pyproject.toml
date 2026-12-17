@@ -19,6 +19,7 @@ classifiers = [
 [project.scripts]
 trainz2msts = "trainz2msts.cli:main"
 trainz2msts-gui = "trainz2msts.gui:main"
+trainz2msts-launcher = "trainz2msts.launcher:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

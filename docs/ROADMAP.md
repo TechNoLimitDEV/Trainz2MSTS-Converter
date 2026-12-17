@@ -16,7 +16,11 @@
 - [x] JSON-отчёт.
 - [x] CI сборка и тестирование на Windows/Linux.
 - [ ] Полный интеграционный прогон извлечения всех 2047 файлов на Windows.
-- [ ] Первый portable Windows build в Releases.
+- [x] Лаунчер Windows с выбором релизов, параллельной установкой версий и SHA-256 проверкой.
+- [x] Самообновление лаунчера из последнего стабильного GitHub Release.
+- [x] CI workflow для сборки Launcher, GUI и CLI worker.
+- [x] Release workflow для portable ZIP, EXE installer, MSI и SHA-256.
+- [ ] Первый публичный Windows-релиз после проверки release workflow.
 
 ## 0.2.x — анализ Trainz map tiles
 

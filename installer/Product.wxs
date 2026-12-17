@@ -1,0 +1,34 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Trainz2MSTS Converter Launcher"
+    Manufacturer="TechNoLimitDEV"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="A1E6E7E0-7C1B-4C55-A2A4-8E5E7C3A2D10"
+    Scope="perUser"
+    InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="Установлена более новая версия Trainz2MSTS Converter Launcher." />
+    <MediaTemplate EmbedCab="yes" />
+    <Feature Id="MainFeature" Title="Trainz2MSTS Converter Launcher" Level="1">
+      <ComponentGroupRef Id="LauncherFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Trainz2MSTS Converter" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppProgramsFolder" Name="Trainz2MSTS Converter" />
+    </StandardDirectory>
+    <ComponentGroup Id="LauncherFiles" Directory="INSTALLFOLDER">
+      <Component Id="LauncherExecutable" Guid="*">
+        <File Id="LauncherExe" Source="$(var.SourceDir)\Trainz2MSTS-Launcher.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="AppProgramsFolder" Name="Trainz2MSTS Converter" WorkingDirectory="INSTALLFOLDER" />
+        </File>
+        <RemoveFolder Id="RemoveStartMenuFolder" Directory="AppProgramsFolder" On="uninstall" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

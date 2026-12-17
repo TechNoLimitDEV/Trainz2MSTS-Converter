@@ -1,2 +1,6 @@
 """Trainz2MSTS Converter core."""
-__version__ = "0.1.0.dev0"
+
+try:
+    from ._build_info import __version__
+except ImportError:
+    __version__ = "0.1.0.dev0"
