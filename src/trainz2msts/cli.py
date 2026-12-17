@@ -8,6 +8,7 @@ from pathlib import Path
 from . import __version__
 from .cdp import CdpArchive, CdpError, build_inventory
 from .terrain import TerrainError, parse_route_terrain
+from .terrain_export import export_trainz_to_openrails
 
 
 def _print_asset(asset, index: int) -> None:
@@ -21,7 +22,7 @@ def _print_asset(asset, index: int) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="trainz2msts",
-        description="Бесплатный инструмент анализа и безопасного извлечения Trainz CDP. Экспорт MSTS/Open Rails находится в разработке.",
+        description="Бесплатный инструмент анализа CDP и экспериментального terrain-only экспорта GND 21 в MSTS/Open Rails.",
     )
     parser.add_argument("--version", action="version", version=f"Trainz2MSTS Converter {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -36,6 +37,11 @@ def main(argv: list[str] | None = None) -> int:
     terrain_cmd.add_argument("cdp", type=Path)
     terrain_cmd.add_argument("--asset", type=int, default=0, help="Номер asset из списка (начиная с 0)")
     terrain_cmd.add_argument("--json", type=Path, help="Сохранить подробный JSON-отчёт")
+    convert_cmd = sub.add_parser("convert", help="Создать Open Rails маршрут с конвертированным рельефом GND 21")
+    convert_cmd.add_argument("cdp", type=Path)
+    convert_cmd.add_argument("destination", type=Path, help="Новая или пустая папка маршрута")
+    convert_cmd.add_argument("--asset", type=int, default=0, help="Номер asset из списка (начиная с 0)")
+    convert_cmd.add_argument("--name", type=str, default=None, help="Отображаемое имя маршрута")
     args = parser.parse_args(argv)
 
     try:
@@ -60,6 +66,32 @@ def main(argv: list[str] | None = None) -> int:
                     args.json.parent.mkdir(parents=True, exist_ok=True)
                     args.json.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
                     print(f"\nJSON-отчёт сохранён: {args.json}")
+                return 0
+
+            if args.command == "convert":
+                if args.asset < 0 or args.asset >= len(info.assets):
+                    print(f"Ошибка: asset с индексом {args.asset} не существует.", file=sys.stderr)
+                    return 2
+                asset = info.assets[args.asset]
+                if not asset.is_route:
+                    print("Ошибка: выбранный asset не помечен как Trainz map.", file=sys.stderr)
+                    return 2
+
+                def read_file(name: str) -> bytes:
+                    return archive.read_asset_file(asset, name)
+
+                def convert_progress(done: int, total: int, name: str) -> None:
+                    if done == total or done % 4 == 0:
+                        print(f"[EXPORT {done}/{total}] {name}")
+
+                report = export_trainz_to_openrails(
+                    read_file,
+                    args.destination,
+                    route_name=args.name or asset.username or args.destination.name,
+                    progress=convert_progress,
+                )
+                print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+                print(f"\\nOpen Rails terrain route создан: {report.route_path}")
                 return 0
 
             if args.command == "terrain":
