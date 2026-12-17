@@ -25,7 +25,7 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
       - name: Build portable executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Converter --paths src app.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Converter --paths src --hidden-import trainz2msts._lzss_native app.py
       - name: Prepare release package
         shell: pwsh
         run: |
