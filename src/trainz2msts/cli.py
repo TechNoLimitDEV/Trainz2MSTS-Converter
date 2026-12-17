@@ -9,6 +9,7 @@ from . import __version__
 from .cdp import CdpArchive, CdpError, build_inventory
 from .terrain import TerrainError, parse_route_terrain
 from .terrain_export import export_trainz_to_openrails
+from .zip_input import ZipInputError, process_zip
 
 
 def _print_asset(asset, index: int) -> None:
@@ -46,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.cdp.suffix.lower() == '.zip':
+            return process_zip(args, main)
         with CdpArchive(args.cdp) as archive:
             info = archive.info
             assert info is not None
@@ -134,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
             output = archive.extract_asset(asset, args.destination, progress=progress)
             print(f"\nИзвлечение завершено: {output}")
             return 0
-    except (CdpError, TerrainError, OSError, InterruptedError) as exc:
+    except (CdpError, TerrainError, ZipInputError, OSError, InterruptedError) as exc:
         print(f"ОШИБКА: {exc}", file=sys.stderr)
         return 1
 
