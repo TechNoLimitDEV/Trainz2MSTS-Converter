@@ -39,7 +39,7 @@ jobs:
         run: python -m pip install pyinstaller
       - name: Build Windows preview executable
         if: runner.os == 'Windows'
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Converter --paths src app.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Converter --paths src --hidden-import trainz2msts._lzss_native app.py
       - name: Upload Windows preview artifact
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
