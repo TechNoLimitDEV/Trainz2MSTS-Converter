@@ -1,0 +1,49 @@
+name: Build and publish Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: python -m pip install --upgrade pip && python -m pip install -e . pyinstaller pytest
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Build portable executable
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Trainz2MSTS-Converter --paths src app.py
+      - name: Prepare release package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-package | Out-Null
+          Copy-Item dist/Trainz2MSTS-Converter.exe release-package/
+          Copy-Item README.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md release-package/
+          Copy-Item docs release-package/docs -Recurse
+          Compress-Archive -Path release-package/* -DestinationPath dist/Trainz2MSTS-Converter-Windows.zip -Force
+          Get-FileHash dist/Trainz2MSTS-Converter.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  Trainz2MSTS-Converter.exe" } | Out-File -Encoding ascii dist/SHA256SUMS.txt
+          Get-FileHash dist/Trainz2MSTS-Converter-Windows.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  Trainz2MSTS-Converter-Windows.zip" } | Out-File -Encoding ascii -Append dist/SHA256SUMS.txt
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/Trainz2MSTS-Converter.exe
+            dist/Trainz2MSTS-Converter-Windows.zip
+            dist/SHA256SUMS.txt
+          body: |
+            **Trainz2MSTS Converter — бесплатная программа.**
+
+            Перед использованием ознакомьтесь с README и документацией в архиве.
+            На текущем этапе поддерживаются анализ CDP, инвентаризация и извлечение файлов. Полная конвертация в MSTS/Open Rails ещё разрабатывается и не заявляется как готовая функция.
