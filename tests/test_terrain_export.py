@@ -99,10 +99,15 @@ def test_exports_a_real_openrails_terrain_route(tmp_path):
     assert (destination / "DemoRoute.trk").is_file()
     assert (destination / "DemoRoute.tdb").is_file()
     trk_bytes = (destination / "DemoRoute.trk").read_bytes()
-    assert trk_bytes.startswith(b"SIMISA@@@@@@@@@@JINX0r1t______\n\n\xff\xfe")
+    assert trk_bytes[:30] == b"SIMISA@@@@@@@@@@JINX0r1t______"
+    assert trk_bytes[30:34] == bytes((10, 10, 255, 254))
     trk_text = trk_bytes[34:].decode("utf-16le")
     assert "RouteStart (" in trk_text and "SpringClear ( )" in trk_text
-    assert "TrackDB (\n    Serial ( 0 )\n)" in (destination / "DemoRoute.tdb").read_bytes()[34:].decode("utf-16le")
+    tdb_bytes = (destination / "DemoRoute.tdb").read_bytes()
+    assert tdb_bytes[:30] == b"SIMISA@@@@@@@@@@JINX0T0t______"
+    assert tdb_bytes[30:34] == bytes((10, 10, 255, 254))
+    tdb_text = tdb_bytes[34:].decode("utf-16le")
+    assert "TrackDB (" in tdb_text and "Serial ( 0 )" in tdb_text
     assert (destination / "TERRTEX" / "terrain.ace").read_bytes().startswith(b"SIMISA@@@@@@@@@@")
     assert (destination / "TERRTEX" / "microtex.ace").read_bytes().startswith(b"SIMISA@@@@@@@@@@")
     terrain_files = list((destination / "TILES").glob("*.t"))
