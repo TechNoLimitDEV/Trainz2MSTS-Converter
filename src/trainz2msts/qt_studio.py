@@ -1,6 +1,7 @@
 """Qt 6 desktop front end for the Trainz2MSTS worker (development preview)."""
 from __future__ import annotations
 
+import codecs
 import os
 import queue
 import re
@@ -311,6 +312,7 @@ class Window(QMainWindow):
             args = ["-u","-m","trainz2msts.cli"]+args
         self.log.clear()
         self.pending_text = ""
+        self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self.set_busy(True,"Обработка…")
         env = QProcessEnvironment.systemEnvironment()
         env.insert("PYTHONIOENCODING","utf-8")
@@ -319,7 +321,7 @@ class Window(QMainWindow):
         self.process.start(program,args)
 
     def read_log(self):
-        text = bytes(self.process.readAllStandardOutput()).decode("utf-8",errors="replace")
+        text = self.decoder.decode(bytes(self.process.readAllStandardOutput()))
         self.pending_text += text
         lines = self.pending_text.split("\n")
         self.pending_text = lines.pop()
@@ -332,6 +334,7 @@ class Window(QMainWindow):
 
     def finished(self,code,status):
         self.read_log()
+        self.pending_text += self.decoder.decode(b"", final=True)
         if self.pending_text: self.log.appendPlainText(self.pending_text)
         self.set_busy(False,"Завершено" if code==0 and status==QProcess.ExitStatus.NormalExit else "Ошибка")
         self.progress.setValue(100 if code==0 else 0)

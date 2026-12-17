@@ -61,6 +61,8 @@ def process_zip(args, run_one):
         raise ZipInputError("Максимальный размер ZIP — 5 ГБ (5 000 000 000 байт).")
     # Batch conversion/extraction is atomic. Other operations aggregate JSON.
     command = args.command
+    if getattr(args, "json", None) and args.json.resolve() == source:
+        raise ZipInputError("Нельзя перезаписывать исходный ZIP.")
     directory_mode = command in ("convert", "extract")
     destination = args.destination.resolve() if directory_mode else None
     if destination:
@@ -106,6 +108,12 @@ def process_zip(args, run_one):
                             if not directory_mode:
                                 record["terrain"] = json.loads(out.read_text(encoding="utf-8"))
                                 out.unlink()
+                            if command == "convert":
+                                report_file = out / "conversion-report.json"
+                                if report_file.is_file():
+                                    details = json.loads(report_file.read_text(encoding="utf-8"))
+                                    details["route_path"] = str(destination / label)
+                                    report_file.write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
                             record["status"] = "processed"
                             converted += 1
                     finally:
