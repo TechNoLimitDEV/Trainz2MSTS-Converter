@@ -19,6 +19,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install build tools
+        env:
+          TRAINZ2MSTS_REQUIRE_NATIVE: "1"
         run: python -m pip install --upgrade pip && python -m pip install -e . pyinstaller pytest
       - name: Run tests
         run: python -m pytest -q
