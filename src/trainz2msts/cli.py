@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import __version__
 from .cdp import CdpArchive, CdpError, build_inventory
+from .terrain import TerrainError, parse_route_terrain
 
 
 def _print_asset(asset, index: int) -> None:
@@ -31,6 +32,10 @@ def main(argv: list[str] | None = None) -> int:
     extract_cmd.add_argument("cdp", type=Path)
     extract_cmd.add_argument("destination", type=Path)
     extract_cmd.add_argument("--asset", type=int, default=0, help="Номер asset из списка (начиная с 0)")
+    terrain_cmd = sub.add_parser("terrain", help="Проверить рельеф Trainz GND версии 21")
+    terrain_cmd.add_argument("cdp", type=Path)
+    terrain_cmd.add_argument("--asset", type=int, default=0, help="Номер asset из списка (начиная с 0)")
+    terrain_cmd.add_argument("--json", type=Path, help="Сохранить подробный JSON-отчёт")
     args = parser.parse_args(argv)
 
     try:
@@ -57,6 +62,32 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"\nJSON-отчёт сохранён: {args.json}")
                 return 0
 
+            if args.command == "terrain":
+                if args.asset < 0 or args.asset >= len(info.assets):
+                    print(f"Ошибка: asset с индексом {args.asset} не существует.", file=sys.stderr)
+                    return 2
+                asset = info.assets[args.asset]
+
+                def read_file(name: str) -> bytes:
+                    return archive.read_asset_file(asset, name)
+
+                def terrain_progress(done: int, total: int, name: str) -> None:
+                    if done == total or done % 25 == 0:
+                        print(f"[GND {done}/{total}] {name}")
+
+                report = parse_route_terrain(read_file, progress=terrain_progress)
+                summary = report.to_dict()
+                summary.pop("tiles", None)
+                print(json.dumps(summary, ensure_ascii=False, indent=2))
+                if args.json:
+                    args.json.parent.mkdir(parents=True, exist_ok=True)
+                    args.json.write_text(
+                        json.dumps(report.to_dict(), ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
+                    print(f"\\nПодробный GND-отчёт сохранён: {args.json}")
+                return 1 if report.errors or report.missing_tiles else 0
+
             if args.asset < 0 or args.asset >= len(info.assets):
                 print(f"Ошибка: asset с индексом {args.asset} не существует.", file=sys.stderr)
                 return 2
@@ -69,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
             output = archive.extract_asset(asset, args.destination, progress=progress)
             print(f"\nИзвлечение завершено: {output}")
             return 0
-    except (CdpError, OSError, InterruptedError) as exc:
+    except (CdpError, TerrainError, OSError, InterruptedError) as exc:
         print(f"ОШИБКА: {exc}", file=sys.stderr)
         return 1
 
