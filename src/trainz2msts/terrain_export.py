@@ -13,6 +13,7 @@ import random
 import re
 import shutil
 import struct
+import sys
 import tempfile
 from array import array
 from dataclasses import asdict, dataclass
@@ -491,7 +492,7 @@ def _quantize_heights(samples: list[float | None]) -> tuple[bytes, bytes, float,
         valid_count += 1
     if raw_values.itemsize != 2:
         raise TerrainError("На этой платформе unsigned short имеет неподдерживаемый размер.")
-    if os.sys.byteorder != "little":
+    if sys.byteorder != "little":
         raw_values.byteswap()
     return (
         raw_values.tobytes(),
