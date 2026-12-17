@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
                     progress=convert_progress,
                 )
                 print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
-                print(f"\\nOpen Rails terrain route создан: {report.route_path}")
+                print(f"\nOpen Rails terrain route создан: {report.route_path}")
                 return 0
 
             if args.command == "terrain":
@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
                         json.dumps(report.to_dict(), ensure_ascii=False, indent=2),
                         encoding="utf-8",
                     )
-                    print(f"\\nПодробный GND-отчёт сохранён: {args.json}")
+                    print(f"\nПодробный GND-отчёт сохранён: {args.json}")
                 return 1 if report.errors or report.missing_tiles else 0
 
             if args.asset < 0 or args.asset >= len(info.assets):
