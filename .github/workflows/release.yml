@@ -47,7 +47,8 @@ jobs:
           $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
           $iscc = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
-          & $iscc "/DAppVersion=$env:APP_VERSION" "/DSourceDir=dist" installer\setup.iss
+          $sourceDir = (Resolve-Path dist).Path
+          & $iscc "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$sourceDir" installer\setup.iss
       - name: Build per-user MSI installer
         shell: pwsh
         run: |
