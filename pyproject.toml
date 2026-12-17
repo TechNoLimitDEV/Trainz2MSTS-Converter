@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trainz2msts-converter"
+version = "0.1.0.dev0"
+description = "Бесплатный инструмент анализа и извлечения маршрутов Trainz CDP; экспорт MSTS/Open Rails в разработке."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "TechNoLimitDEV" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: Microsoft :: Windows",
+  "Topic :: Games/Entertainment",
+  "Topic :: Utilities",
+]
+
+[project.scripts]
+trainz2msts = "trainz2msts.cli:main"
+trainz2msts-gui = "trainz2msts.gui:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
