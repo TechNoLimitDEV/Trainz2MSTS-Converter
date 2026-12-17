@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Добавлено
+- Экспериментальный GND21 terrain-only exporter в MSTS/Open Rails: resampling в 2048 м tiles, 256×256 heights, SIMISA .t, _y.raw, _f.raw, базовые .trk/.tdb/.w и сгенерированная terrain.ace.
+- CLI-команда convert и экспорт рельефа из GUI и Windows Launcher.
+- Тесты геометрии baseboard, интерполяции, SIMISA framing и сборки terrain-only route.
 - Windows-лаунчер с выбором версий из GitHub Releases, параллельной установкой и запуском GUI/CLI.
 - Самообновление лаунчера из последнего стабильного релиза с проверкой SHA-256 и заменой после завершения процесса.
 - Release pipeline для Launcher, Converter GUI, CLI worker, portable ZIP, EXE installer и контрольных сумм.
@@ -21,7 +24,8 @@
 - CI требует успешной сборки native decoder на Windows и Linux.
 
 ### Известные ограничения
-- Экспорт маршрута в MSTS/Open Rails пока не реализован.
+- Полный экспорт маршрута пока не реализован: пути, стрелки, объекты, сигналы, вода и оригинальные texture layers не конвертируются. Для GND21 overlap-grid используется core offset 2; его нужно подтвердить на разных реальных маршрутах.
+- Terrain-only маршрут ещё требуется открыть и проверить в установленном Open Rails.
 - GND parser поддерживает только версию 21; хвост глобального индекса пока не интерпретируется.
 - Внутренние структуры TRK/OBS/VTX ещё не преобразуются.
 - Полное интеграционное извлечение больших маршрутов на Windows и первый бинарный релиз ещё впереди.

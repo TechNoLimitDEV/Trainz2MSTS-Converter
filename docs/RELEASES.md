@@ -31,6 +31,8 @@ Workflow .github/workflows/release.yml запускается на git-теге 
 
 ## Проверки перед публикацией
 
+- Terrain-only экспорт GND21 создаёт согласованные .t/.raw/ACE и route metadata; runtime-открытие в Open Rails проверено вручную перед стабильным релизом.
+
 - Все pytest-тесты проходят.
 - Исходники компилируются.
 - Лаунчер, GUI и worker собираются на чистом Windows runner.

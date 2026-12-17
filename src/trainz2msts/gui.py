@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import queue
+import re
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -9,6 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 from . import __version__
 from .cdp import CdpArchive, CdpError, build_inventory
 from .terrain import parse_route_terrain
+from .terrain_export import export_trainz_to_openrails
 
 
 class ConverterWindow(tk.Tk):
@@ -20,6 +22,7 @@ class ConverterWindow(tk.Tk):
         self.configure(bg="#f3f5f8")
         self.archive_path: Path | None = None
         self.assets = []
+        self.selected_is_route = False
         self.cancel_event = threading.Event()
         self.events: queue.Queue = queue.Queue()
         self._build_ui()
@@ -40,7 +43,7 @@ class ConverterWindow(tk.Tk):
         header = ttk.Frame(self, padding=(22, 18, 22, 12))
         header.pack(fill="x")
         ttk.Label(header, text="Trainz2MSTS Converter", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(header, text="Бесплатный инструмент анализа и подготовки маршрутов Trainz для будущего экспорта в MSTS / Open Rails.", style="Sub.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(header, text="Анализ CDP • экспорт рельефа GND 21 в MSTS / Open Rails • проверка результата", style="Sub.TLabel").pack(anchor="w", pady=(4, 0))
 
         toolbar = ttk.Frame(self, padding=(22, 4, 22, 10))
         toolbar.pack(fill="x")
@@ -51,7 +54,7 @@ class ConverterWindow(tk.Tk):
         self.terrain_button.pack(side="left", padx=(8, 0))
         self.cancel_button = ttk.Button(toolbar, text="Отменить", style="Action.TButton", command=self.cancel_extraction, state="disabled")
         self.cancel_button.pack(side="left", padx=(8, 0))
-        self.export_button = ttk.Button(toolbar, text="Экспорт MSTS / Open Rails", style="Action.TButton", command=self.export_not_ready)
+        self.export_button = ttk.Button(toolbar, text="Экспорт Open Rails", style="Action.TButton", command=self.convert_terrain, state="disabled")
         self.export_button.pack(side="left", padx=(8, 0))
         self.file_label = ttk.Label(toolbar, text="Файл не выбран", style="Sub.TLabel")
         self.file_label.pack(side="right")
@@ -77,7 +80,7 @@ class ConverterWindow(tk.Tk):
         ttk.Label(right, text="Сведения о маршруте", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         self.details = tk.Text(right, wrap="word", font=("Consolas", 9), bg="#ffffff", fg="#172033", relief="solid", bd=1, padx=12, pady=10)
         self.details.pack(fill="both", expand=True)
-        self.details.insert("1.0", "Откройте CDP-файл, чтобы проверить структуру пакета и состав маршрута.\n\nПрограмма пока не создаёт готовый MSTS/Open Rails маршрут. Уже доступны чтение CDP, анализ рельефа GND 21, проверка зависимостей и безопасное извлечение файлов.")
+        self.details.insert("1.0", "Откройте Trainz CDP и выберите map asset. Доступен экспорт рельефа GND 21 в структуру MSTS/Open Rails: terrain tiles, высоты, маски, базовые файлы маршрута и нейтральная текстура.\n\nПути, стрелки, здания, сигналы, вода и оригинальные смешанные текстуры пока не переносятся.")
         self.details.configure(state="disabled")
 
         footer = ttk.Frame(self, padding=(22, 0, 22, 14))
@@ -98,6 +101,9 @@ class ConverterWindow(tk.Tk):
                 info = archive.info
                 assert info is not None
                 self.assets = info.assets
+                self.selected_is_route = False
+                self.terrain_button.configure(state="disabled")
+                self.export_button.configure(state="disabled")
                 self.archive_path = path
                 self.asset_tree.delete(*self.asset_tree.get_children())
                 for index, asset in enumerate(self.assets):
@@ -117,6 +123,9 @@ class ConverterWindow(tk.Tk):
             return
         index = int(selection[0])
         asset = self.assets[index]
+        self.selected_is_route = asset.is_route
+        self.terrain_button.configure(state="normal" if self.selected_is_route else "disabled")
+        self.export_button.configure(state="normal" if self.selected_is_route else "disabled")
         report = build_inventory(asset)
         extensions = report["file_extensions"]
         lines = [
@@ -140,7 +149,7 @@ class ConverterWindow(tk.Tk):
         lines += ["", "Маршрутные файлы:"]
         for name, present in report["required_route_files"].items():
             lines.append(f"  {'[+] ' if present else '[-] '}{name}")
-        lines += ["", "Состояние конвертации:", "  Экспорт в MSTS/Open Rails пока не реализован.", "  Инвентаризация CDP не является готовым конвертированным маршрутом."]
+        lines += ["", "Состояние конвертации:", "  Рельеф GND 21: доступен экспорт terrain-only в MSTS/Open Rails." if asset.is_route else "  Экспорт доступен только для map asset.", "  Путевая сеть, стрелки, дороги и объекты пока не конвертируются."]
         if asset.dependencies:
             lines += ["", "Первые 30 зависимостей:"]
             lines.extend(f"  {kuid}" for kuid in sorted(set(asset.dependencies))[:30])
@@ -208,6 +217,28 @@ class ConverterWindow(tk.Tk):
         except Exception as exc:
             self.events.put(("terrain_error", str(exc)))
 
+
+    def _convert_worker(self, archive_path: Path, index: int, destination: Path, route_name: str):
+        try:
+            with CdpArchive(archive_path) as archive:
+                asset = archive.info.assets[index]  # type: ignore[union-attr]
+
+                def progress(done, total, name):
+                    self.events.put(("convert_progress", done, total, name))
+
+                report = export_trainz_to_openrails(
+                    lambda name: archive.read_asset_file(asset, name),
+                    destination,
+                    route_name=route_name,
+                    progress=progress,
+                    cancelled=self.cancel_event.is_set,
+                )
+            self.events.put(("convert_done", report.to_dict()))
+        except InterruptedError as exc:
+            self.events.put(("convert_cancelled", str(exc)))
+        except Exception as exc:
+            self.events.put(("convert_error", str(exc)))
+
     def _extract_worker(self, archive_path: Path, index: int, destination: Path):
         try:
             with CdpArchive(archive_path) as archive:
@@ -260,10 +291,45 @@ class ConverterWindow(tk.Tk):
                     ]
                     self.details.configure(state="normal")
                     self.details.delete("1.0", "end")
-                    self.details.insert("1.0", "\\n".join(lines))
+                    self.details.insert("1.0", "\n".join(lines))
                     self.details.configure(state="disabled")
-                    self.status.configure(text="Анализ GND 21 завершён. Это проверка рельефа, не экспорт MSTS.")
-                    messagebox.showinfo("Анализ рельефа завершён", "\\n".join(lines[:9]))
+                    self.status.configure(text="Анализ GND 21 завершён. Для создания маршрута используйте «Экспорт Open Rails».")
+                    messagebox.showinfo("Анализ рельефа завершён", "\n".join(lines[:9]))
+                elif event[0] == "convert_progress":
+                    _, done, total, name = event
+                    self.progress.configure(maximum=max(1, total), value=done)
+                    self.status.configure(text=f"Экспорт Open Rails {done:,}/{total:,}: {name}")
+                elif event[0] == "convert_done":
+                    self._set_buttons_state("normal")
+                    report = event[1]
+                    lines = [
+                        "ЭКСПОРТ РЕЛЬЕФА В OPEN RAILS ЗАВЕРШЁН",
+                        f"Папка маршрута: {report['route_path']}",
+                        f"Исходных baseboard: {report['source_boards']:,}",
+                        f"MSTS terrain tiles: {report['terrain_tiles']:,}",
+                        f"Точек высот: {report['valid_height_samples']:,}",
+                        f"Замаскировано точек вне исходных baseboard: {report['masked_height_samples']:,}",
+                        f"Диапазон высот: {report['min_height_m']:.2f} — {report['max_height_m']:.2f} м",
+                        f"Погрешность квантования высот: не более {report['max_height_quantization_error_m']:.4f} м",
+                        f"Смещение GND overlap core: {report['gnd_overlap_offset_samples']} sample(s)",
+                        "",
+                        "ОГРАНИЧЕНИЯ:",
+                        *[f"• {warning}" for warning in report['warnings']],
+                    ]
+                    self.details.configure(state="normal")
+                    self.details.delete("1.0", "end")
+                    self.details.insert("1.0", "\n".join(lines))
+                    self.details.configure(state="disabled")
+                    self.status.configure(text=f"Создан terrain-only маршрут Open Rails: {report['route_path']}")
+                    messagebox.showinfo("Экспорт завершён", "\n".join(lines[:8]))
+                elif event[0] == "convert_error":
+                    self._set_buttons_state("normal")
+                    self.status.configure(text="Ошибка экспорта Open Rails.")
+                    messagebox.showerror("Не удалось создать маршрут", event[1])
+                elif event[0] == "convert_cancelled":
+                    self._set_buttons_state("normal")
+                    self.status.configure(text="Экспорт Open Rails отменён.")
+                    messagebox.showinfo("Отменено", "Экспорт отменён. Незавершённая папка результата удалена.")
                 elif event[0] == "terrain_error":
                     self._set_buttons_state("normal")
                     self.status.configure(text="Ошибка анализа рельефа.")
@@ -282,20 +348,52 @@ class ConverterWindow(tk.Tk):
 
     def _set_buttons_state(self, state: str):
         self.extract_button.configure(state=state)
-        self.terrain_button.configure(state=state)
-        self.export_button.configure(state="normal")
+        self.terrain_button.configure(state="normal" if state == "normal" and self.selected_is_route else "disabled")
+        self.export_button.configure(state="normal" if state == "normal" and self.selected_is_route else "disabled")
         self.cancel_button.configure(state="normal" if state == "disabled" else "disabled")
 
     def cancel_extraction(self):
         self.cancel_event.set()
         self.status.configure(text="Запрошена отмена. Текущий файл или тайл будет завершён безопасно.")
 
-    def export_not_ready(self):
-        messagebox.showinfo(
-            "Экспорт пока в разработке",
-            "Сейчас программа проверяет CDP, читает структуру маршрута и умеет безопасно извлекать его файлы.\n\n"
-            "Генерация MSTS/Open Rails (.tdb, .w, .t и .trk) будет включена только после реализации и проверки парсеров Trainz GND/TRK/OBS/VTX. Мы не будем создавать заведомо некорректный маршрут.",
-        )
+    def convert_terrain(self):
+        if self.archive_path is None:
+            messagebox.showinfo("Сначала откройте CDP", "Выберите исходный CDP-файл.")
+            return
+        selection = self.asset_tree.selection()
+        if not selection:
+            messagebox.showinfo("Asset не выбран", "Выберите map asset в списке слева.")
+            return
+        index = int(selection[0])
+        asset = self.assets[index]
+        if not asset.is_route:
+            messagebox.showwarning("Нужен map asset", "Экспорт рельефа доступен только для Trainz map asset.")
+            return
+
+        parent_text = filedialog.askdirectory(title="Выберите папку, в которой создать каталог маршрута Open Rails")
+        if not parent_text:
+            return
+        route_name = asset.username or self.archive_path.stem
+        route_seed = asset.kuid or route_name
+        route_id = re.sub(r"[^A-Za-z0-9_-]+", "_", route_seed).strip("_-")[:48] or f"TrainzRoute_{index + 1}"
+        destination = Path(parent_text) / route_id
+        if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
+            messagebox.showwarning(
+                "Папка уже занята",
+                f"Папка маршрута уже существует и не пуста:\n{destination}\nВыберите другую папку.",
+            )
+            return
+
+        self.cancel_event.clear()
+        self.progress.configure(value=0, maximum=max(1, len(asset.files)))
+        self.status.configure(text=f"Подготовка экспорта рельефа: {route_name}…")
+        self._set_buttons_state("disabled")
+        threading.Thread(
+            target=self._convert_worker,
+            args=(self.archive_path, index, destination, route_name),
+            daemon=True,
+        ).start()
+
 
 
 def main():
