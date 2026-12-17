@@ -37,6 +37,22 @@ def make_tile(section_type="sceS"):
     return bytes(data)
 
 
+def make_continuous_tile(base_south, base_east, section_type="sceS"):
+    side = 76 if section_type == "sceS" else 148
+    spacing = 10.0 if section_type == "sceS" else 5.0
+    data = bytearray(struct.pack("<II", 21, 1))
+    data += struct.pack("<fII", 1.0, 6270, 0xFFFFFFFF)
+    data += struct.pack("<I", 0)
+    for row in range(side):
+        for column in range(side):
+            south = base_south + (column - 2) * spacing
+            east = base_east + (row - 2) * spacing
+            height = south * 0.01 + east * 0.02
+            data += bytes([0xFD, 0, 0]) + struct.pack("<f", height)
+    data += b"\x00\x00"
+    return bytes(data)
+
+
 def test_reads_baseboard_heights_for_both_gnd21_grid_types():
     for kind, side, sample_side, spacing in (
         ("sceS", 76, 73, 10.0),
@@ -58,6 +74,24 @@ def test_height_field_interpolates_gnd_grid_in_metres():
     # GND columns map to Trainz X/south; rows map to Trainz Y/east.
     assert field.sample(100.0, 200.0) == pytest.approx(4.6)
     assert field.sample(721.0, 10.0) is None
+
+
+def test_adjacent_baseboards_stitch_on_the_720m_core_edges():
+    left = parse_gnd_tile_heights(
+        make_continuous_tile(0.0, 0.0),
+        TerrainSectionRef(0, 0, "sceS", 0, 0, ()),
+    )
+    south = parse_gnd_tile_heights(
+        make_continuous_tile(720.0, 0.0),
+        TerrainSectionRef(1, 0, "sceS", 0, 0, ()),
+    )
+    east = parse_gnd_tile_heights(
+        make_continuous_tile(0.0, 720.0),
+        TerrainSectionRef(0, 1, "sceS", 0, 0, ()),
+    )
+    field = _HeightField([left, south, east])
+    assert field.sample(120.0, 720.0) == pytest.approx(9.6)
+    assert field.sample(720.0, 120.0) == pytest.approx(15.6)
 
 
 def test_tile_name_is_stable_and_uses_msts_key_shape():
