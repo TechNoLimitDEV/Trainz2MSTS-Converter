@@ -454,23 +454,47 @@ def _write_route_metadata(
         "Track, roads, scenery objects, signals, water surfaces and original texture blending "
         "are not included in this build."
     )
-    trk = "\n".join([
+    environment_names = (
+        "SpringClear", "SpringRain", "SpringSnow",
+        "SummerClear", "SummerRain", "SummerSnow",
+        "AutumnClear", "AutumnRain", "AutumnSnow",
+        "WinterClear", "WinterRain", "WinterSnow",
+    )
+    environment_lines = ["        " + name + " ( )" for name in environment_names]
+    trk_lines = [
         "Tr_RouteFile (",
         f"    RouteID ( {route_id} )",
         f'    Name ( "{safe_name}" )',
         f'    Description ( "{description}" )',
-        f"    FileName ( {route_id} )",
         "    Graphic ( )",
         "    LoadingScreen ( )",
+        f"    FileName ( {route_id} )",
         "    Electrified ( 00000000 )",
+        "    Mountains ( 00000000 )",
         "    OverheadWireHeight ( 0 )",
+        "    PassengerRuleSet ( 0 )",
+        "    FreightRuleSet ( 0 )",
+        "    SignalSet ( 0 )",
+        "    GantrySet ( 0 )",
         "    TrackGauge ( 1.435 )",
+        "    Era ( 0 )",
         "    SpeedLimit ( 40 )",
+        "    Environment (",
+        *environment_lines,
+        "    )",
+        "    TerrainErrorScale ( 1 )",
         f"    RouteStart ( {route_start[0]} {route_start[1]} {route_start[2]:.3f} {route_start[3]:.3f} )",
         "    MilepostUnitsMiles ( )",
+        "    DefaultCrossingSMS ( )",
+        "    DefaultSignalSMS ( )",
+        "    DefaultWaterTowerSMS ( )",
+        "    DefaultCoalTowerSMS ( )",
+        "    DefaultDieselTowerSMS ( )",
+        "    TempRestrictedSpeed ( 0 )",
         ")",
         "",
-    ])
+    ]
+    trk = "\n".join(trk_lines)
     _write_text_simisa(
         route_dir / f"{route_id}.trk",
         b"SIMISA@@@@@@@@@@JINX0r1t______",
