@@ -36,13 +36,16 @@ class TerrainBoard:
     side: int
     sample_side: int
     spacing: float
+    sample_offset: int
     heights: array
     texture_kuids: tuple[str | None, ...]
     water_records: int
     trailing_bytes: int
 
     def height_at(self, column: int, row: int) -> float:
-        return self.heights[row * self.side + column]
+        raw_column = column + self.sample_offset
+        raw_row = row + self.sample_offset
+        return self.heights[raw_row * self.side + raw_column]
 
 
 @dataclass
@@ -56,6 +59,7 @@ class TerrainConversionReport:
     min_height_m: float
     max_height_m: float
     max_height_quantization_error_m: float
+    gnd_overlap_offset_samples: int
     output_bytes: int
     warnings: list[str]
 
@@ -140,6 +144,7 @@ def parse_gnd_tile_heights(data: bytes, section: TerrainSectionRef) -> TerrainBo
         side=side,
         sample_side=sample_side,
         spacing=spacing,
+        sample_offset=2,
         heights=heights,
         texture_kuids=tuple(texture_kuids),
         water_records=water_count,
@@ -739,6 +744,7 @@ def export_trainz_to_openrails(
             "Пути, стрелки, track database, дороги, здания, растительность, сигналы и прочие объекты пока не перенесены.",
             "Исходные Trainz texture KUID и смешивание текстур пока не преобразуются; используется нейтральная terrain.ace.",
             "Водные записи Trainz сохранены в исходнике, но поверхности воды в этом экспорте не создаются.",
+            "Для GND 76×76/148×148 используется core window с двумя ведущими overlap samples и одним завершающим; это соответствует распространённой схеме baseboard overlap и требует сверки на реальных маршрутах GND21.",
             "Маршрут создан с пустой TrackDB и предназначен для проверки геометрии рельефа в Open Rails.",
         ]
         report = TerrainConversionReport(
@@ -751,6 +757,7 @@ def export_trainz_to_openrails(
             min_height_m=min_height,
             max_height_m=max_height,
             max_height_quantization_error_m=max_error,
+            gnd_overlap_offset_samples=2,
             output_bytes=sum(path.stat().st_size for path in staging.rglob("*") if path.is_file()),
             warnings=warnings,
         )

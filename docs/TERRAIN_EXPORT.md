@@ -64,4 +64,4 @@
 - https://github-wiki-see.page/m/perpetualKid/FreeTrainSimulator/wiki/MSTS-Route-Definition
 - https://open-rails.readthedocs.io/en/latest/compatibility.html
 
-Сериализаторы реализованы отдельно для проекта; сторонний исходный код этих источников не включён.
+Сериализаторы реализованы отдельно для проекта; сторонний исходный код этих источников не включён. Для overlap-схемы используется также наблюдение Trainz community: https://forums.auran.com/threads/baseboard-size.23698/
