@@ -16,10 +16,14 @@ classifiers = [
   "Topic :: Utilities",
 ]
 
+[project.optional-dependencies]
+qt = ["PySide6-Essentials>=6.8,<7"]
+
 [project.scripts]
 trainz2msts = "trainz2msts.cli:main"
 trainz2msts-gui = "trainz2msts.gui:main"
 trainz2msts-launcher = "trainz2msts.launcher:main"
+trainz2msts-studio = "trainz2msts.qt_studio:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
