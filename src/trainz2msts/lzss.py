@@ -286,7 +286,7 @@ def _decode_huffman(payload: bytes, expected: int, mode: int) -> bytes:
     return bytes(output[:expected])
 
 
-def decode_blob(blob: bytes, *, max_output_size: int = 512 * 1024 * 1024) -> bytes:
+def _decode_blob_python(blob: bytes, *, max_output_size: int = 512 * 1024 * 1024) -> bytes:
     """Decode one BINARY tag value, including its five-byte Trainz header."""
     if len(blob) < 5:
         raise LzssError("binary tag is too short for a Trainz compression header")
@@ -309,3 +309,20 @@ def decode_blob(blob: bytes, *, max_output_size: int = 512 * 1024 * 1024) -> byt
     if len(decoded) != expected:
         raise LzssError(f"decompressed length mismatch: expected {expected:,}, got {len(decoded):,}")
     return decoded
+
+
+
+try:
+    from ._lzss_native import decode_blob as _decode_blob_native
+except ImportError:  # Source-only fallback when no C++ compiler is available.
+    _decode_blob_native = None
+
+
+def decode_blob(blob: bytes, *, max_output_size: int = 512 * 1024 * 1024) -> bytes:
+    """Decode one Trainz CDP binary tag, preferring the optimized native core."""
+    if _decode_blob_native is not None:
+        try:
+            return _decode_blob_native(blob, max_output_size=max_output_size)
+        except ValueError as exc:
+            raise LzssError(str(exc)) from exc
+    return _decode_blob_python(blob, max_output_size=max_output_size)
