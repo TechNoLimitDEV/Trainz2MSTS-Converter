@@ -311,6 +311,7 @@ class ConverterWindow(tk.Tk):
                         f"Замаскировано точек вне исходных baseboard: {report['masked_height_samples']:,}",
                         f"Диапазон высот: {report['min_height_m']:.2f} — {report['max_height_m']:.2f} м",
                         f"Погрешность квантования высот: не более {report['max_height_quantization_error_m']:.4f} м",
+                        f"Смещение GND overlap core: {report['gnd_overlap_offset_samples']} sample(s)",
                         "",
                         "ОГРАНИЧЕНИЯ:",
                         *[f"• {warning}" for warning in report['warnings']],
