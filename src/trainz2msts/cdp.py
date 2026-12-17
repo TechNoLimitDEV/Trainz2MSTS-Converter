@@ -14,7 +14,6 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Iterator
 
 from .lzss import LzssError, decode_blob
-from .gnd import GndError, parse_gnd_tile, tile_coordinates_from_filename
 
 MAGIC = b"ACS$"
 HEADER_SIZE = 16
@@ -256,6 +255,25 @@ class CdpArchive:
             self._file.close()
             self._file = None
 
+    def read_asset_file(self, asset: Asset, path: str) -> bytes:
+        """Read and decompress one embedded file from an opened asset."""
+        if self._map is None:
+            raise CdpError("Сначала откройте CDP-файл.")
+        entry = next((item for item in asset.files if item.path.casefold() == path.casefold()), None)
+        if entry is None:
+            raise FileNotFoundError(path)
+        if entry.tag_type != BINARY:
+            raise CdpError(f"Файл {path} имеет неожиданный тип тега {entry.tag_type}.")
+        blob = bytes(self._map[entry.offset:entry.end])
+        try:
+            if asset.compression.upper() == "LZSS":
+                return decode_blob(blob)
+            if asset.compression.strip() == "":
+                return blob
+            raise CdpError(f"Неизвестный метод сжатия {asset.compression!r} для {path}.")
+        except LzssError as exc:
+            raise CdpError(f"Ошибка распаковки {path}: {exc}") from exc
+
     def extract_asset(
         self,
         asset: Asset,
@@ -274,12 +292,6 @@ class CdpArchive:
         staging = Path(tempfile.mkdtemp(prefix=f".{root.name}.extract-", dir=root.parent))
         try:
             seen: set[str] = set()
-            terrain_tiles: list[dict] = []
-            terrain_errors: list[dict] = []
-            terrain_tile_count = sum(
-                1 for item in asset.files
-                if tile_coordinates_from_filename(item.path) is not None
-            ) if asset.is_route else 0
             total = len(asset.files)
             for index, entry in enumerate(asset.files, start=1):
                 if cancelled and cancelled():
@@ -304,20 +316,6 @@ class CdpArchive:
                         raise CdpError(f"Неизвестный метод сжатия {asset.compression!r} для {entry.path}.")
                 except LzssError as exc:
                     raise CdpError(f"Ошибка распаковки {entry.path}: {exc}") from exc
-                if asset.is_route:
-                    tile_coordinates = tile_coordinates_from_filename(relative.name)
-                    if tile_coordinates is not None:
-                        try:
-                            tile = parse_gnd_tile(payload, include_vertices=False)
-                            terrain_tiles.append(
-                                tile.to_summary(
-                                    file_path=relative.as_posix(),
-                                    tile_x=tile_coordinates[0],
-                                    tile_y=tile_coordinates[1],
-                                )
-                            )
-                        except GndError as exc:
-                            terrain_errors.append({"file": relative.as_posix(), "error": str(exc)})
                 target.parent.mkdir(parents=True, exist_ok=True)
                 fd, temp_name = tempfile.mkstemp(prefix=target.name + ".", suffix=".part", dir=target.parent)
                 try:
@@ -333,37 +331,6 @@ class CdpArchive:
             report = build_inventory(asset)
             report["extracted_file_count"] = total
             report["source_cdp"] = self.path.name
-            if asset.is_route:
-                parsed_vertices = sum(tile["vertex_count"] for tile in terrain_tiles)
-                weighted_height = sum(
-                    tile["height_mean_m"] * tile["vertex_count"] for tile in terrain_tiles
-                )
-                report["terrain_analysis"] = {
-                    "status": (
-                        "complete" if terrain_tile_count and len(terrain_tiles) == terrain_tile_count
-                        else "partial" if terrain_tiles
-                        else "unsupported_or_not_found"
-                    ),
-                    "format_versions": sorted({tile["format_version"] for tile in terrain_tiles}),
-                    "tile_files_found": terrain_tile_count,
-                    "tile_files_parsed": len(terrain_tiles),
-                    "tile_files_failed": len(terrain_errors),
-                    "grid_side_counts": {
-                        str(side): sum(1 for tile in terrain_tiles if tile["grid_side"] == side)
-                        for side in sorted({tile["grid_side"] for tile in terrain_tiles})
-                    },
-                    "total_vertices": parsed_vertices,
-                    "height_min_m": min((tile["height_min_m"] for tile in terrain_tiles), default=None),
-                    "height_max_m": max((tile["height_max_m"] for tile in terrain_tiles), default=None),
-                    "height_mean_m": round(weighted_height / parsed_vertices, 3) if parsed_vertices else None,
-                    "tiles": terrain_tiles,
-                    "failed_tiles": terrain_errors,
-                    "notes": [
-                        "GND21 per-tile terrain was parsed for height samples and texture-layer references.",
-                        "This is analysis only; no MSTS/Open Rails terrain files are generated.",
-                        "The global mapfile.gnd index and non-version-21 GND formats are not decoded yet.",
-                    ],
-                }
             (staging / "route-inventory.json").write_text(
                 json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
             )
