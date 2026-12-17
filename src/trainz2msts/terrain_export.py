@@ -272,10 +272,25 @@ def _wide_string(value: str) -> bytes:
 
 
 def _terrain_material(name: str) -> bytes:
-    texture_slot = _record(154, _wide_string("terrain.ace") + struct.pack("<ii", 1, 0))
-    texture_slots = _container(153, [texture_slot], struct.pack("<i", 1))
-    uv_calc = _record(156, struct.pack("<iiii", 1, 0, 0, 0))
-    uv_calcs = _container(155, [uv_calc], struct.pack("<i", 1))
+    if name == "DetailTerrain":
+        slots = [
+            ("terrain.ace", 1, 0),
+            ("microtex.ace", 1, 1),
+        ]
+        uv_values = [
+            (1, 0, 0, 0),
+            (2, 0, 1, 1107296256),
+        ]
+    else:
+        slots = [("terrain.ace", 1, 0)]
+        uv_values = [(1, 0, 0, 0)]
+    texture_records = [
+        _record(154, _wide_string(filename) + struct.pack("<ii", flag0, flag1))
+        for filename, flag0, flag1 in slots
+    ]
+    texture_slots = _container(153, texture_records, struct.pack("<i", len(texture_records)))
+    uv_records = [_record(156, struct.pack("<iiii", *values)) for values in uv_values]
+    uv_calcs = _container(155, uv_records, struct.pack("<i", len(uv_records)))
     return _container(152, [texture_slots, uv_calcs], _wide_string(name))
 
 
@@ -373,7 +388,7 @@ def _validate_terrain_descriptor(data: bytes) -> None:
         raise TerrainError("Внутренняя ошибка: структура terrain не выровнена.")
 
 
-def _write_ace_texture(path: Path) -> None:
+def _write_ace_texture(path: Path, *, micro: bool = False) -> None:
     """Write a small uncompressed RGB ACE texture without external converters."""
     width = height = 128
     rng = random.Random(0x54524E5A)
@@ -386,12 +401,16 @@ def _write_ace_texture(path: Path) -> None:
                 + math.sin(2.0 * math.pi * (x + y) / width * 4.0)
             ) * 3.0
             noise = rng.randint(-9, 9)
-            base = int(79 + wave + noise)
-            pixels.append((
-                max(0, min(255, base - 17)),
-                max(0, min(255, base + 3)),
-                max(0, min(255, int(base * 0.58))),
-            ))
+            if micro:
+                base = max(0, min(255, 128 + noise * 2))
+                pixels.append((base, base, base))
+            else:
+                base = int(79 + wave + noise)
+                pixels.append((
+                    max(0, min(255, base - 17)),
+                    max(0, min(255, base + 3)),
+                    max(0, min(255, int(base * 0.58))),
+                ))
 
     signature = b"SIMISA@@@@@@@@@@"
     header = struct.pack("<6I", 1, 0, width, height, 0x0E, 3)
@@ -525,8 +544,6 @@ def _tile_indices(field: _HeightField) -> list[tuple[int, int]]:
 def _build_msts_tile(field: _HeightField, tile_x: int, tile_z: int) -> list[float | None]:
     values: list[float | None] = [None] * (MSTS_SAMPLES * MSTS_SAMPLES)
     for row in range(MSTS_SAMPLES):
-        if row % 32 == 0:
-            pass
         south = -(tile_z * MSTS_TILE_METRES + 1024.0 - row * MSTS_SAMPLE_METRES)
         row_offset = row * MSTS_SAMPLES
         for column in range(MSTS_SAMPLES):
@@ -586,6 +603,7 @@ def export_trainz_to_openrails(
         world_dir.mkdir()
         terrain_texture_dir.mkdir()
         _write_ace_texture(terrain_texture_dir / "terrain.ace")
+        _write_ace_texture(terrain_texture_dir / "microtex.ace", micro=True)
 
         valid_total = 0
         masked_total = 0
