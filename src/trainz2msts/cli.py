@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .cdp import CdpArchive, CdpError, build_inventory
+
+
+def _print_asset(asset, index: int) -> None:
+    print(f"[{index}] {asset.username or '(без имени)'}")
+    print(f"    KUID: {asset.kuid or asset.container_name}")
+    print(f"    Тип: {asset.kind or 'не указан'}")
+    print(f"    Trainz-build (raw): {asset.trainz_build or 'не указан'}")
+    print(f"    Файлов: {len(asset.files):,}; зависимостей KUID: {len(set(asset.dependencies)):,}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="trainz2msts",
+        description="Бесплатный инструмент анализа и безопасного извлечения Trainz CDP. Экспорт MSTS/Open Rails находится в разработке.",
+    )
+    parser.add_argument("--version", action="version", version=f"Trainz2MSTS Converter {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+    inspect_cmd = sub.add_parser("inspect", help="Проверить CDP и вывести инвентаризацию маршрута")
+    inspect_cmd.add_argument("cdp", type=Path)
+    inspect_cmd.add_argument("--json", type=Path, help="Сохранить JSON-отчёт")
+    extract_cmd = sub.add_parser("extract", help="Извлечь содержимое выбранного asset")
+    extract_cmd.add_argument("cdp", type=Path)
+    extract_cmd.add_argument("destination", type=Path)
+    extract_cmd.add_argument("--asset", type=int, default=0, help="Номер asset из списка (начиная с 0)")
+    args = parser.parse_args(argv)
+
+    try:
+        with CdpArchive(args.cdp) as archive:
+            info = archive.info
+            assert info is not None
+            print(f"CDP: {info.path}")
+            print(f"Версия контейнера: {info.version}")
+            print(f"Размер: {Path(info.path).stat().st_size:,} байт")
+            for warning in info.warnings:
+                print(f"ПРЕДУПРЕЖДЕНИЕ: {warning}")
+            print(f"Найдено assets: {len(info.assets)}")
+            for index, asset in enumerate(info.assets):
+                _print_asset(asset, index)
+
+            if args.command == "inspect":
+                reports = [build_inventory(asset) for asset in info.assets]
+                print("\nИнвентаризация:")
+                for report in reports:
+                    print(json.dumps({k: v for k, v in report.items() if k not in ("dependencies", "notes")}, ensure_ascii=False, indent=2))
+                if args.json:
+                    args.json.parent.mkdir(parents=True, exist_ok=True)
+                    args.json.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
+                    print(f"\nJSON-отчёт сохранён: {args.json}")
+                return 0
+
+            if args.asset < 0 or args.asset >= len(info.assets):
+                print(f"Ошибка: asset с индексом {args.asset} не существует.", file=sys.stderr)
+                return 2
+            asset = info.assets[args.asset]
+
+            def progress(done: int, total: int, name: str) -> None:
+                if done == total or done % 25 == 0:
+                    print(f"[{done}/{total}] {name}")
+
+            output = archive.extract_asset(asset, args.destination, progress=progress)
+            print(f"\nИзвлечение завершено: {output}")
+            return 0
+    except (CdpError, OSError, InterruptedError) as exc:
+        print(f"ОШИБКА: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
