@@ -26,7 +26,7 @@
 - русскоязычный интерфейс и CLI;
 - Windows-лаунчер с выбором опубликованных версий, установкой версий параллельно и проверкой самообновления.
 
-**Экспорт рельефа в MSTS/Open Rails уже реализован в экспериментальном terrain-only режиме.** Для Trainz map asset с GND 21 программа создаёт terrain tiles .t, высоты _y.raw, маски _f.raw, маршрут .trk, пустую TrackDB .tdb, world-файлы .w и текстуры TERRTEX/terrain.ace и microtex.ace. Это настоящий маршрут с рельефом, но пока без путей, стрелок, дорог, зданий, сигналов, воды и оригинальных смешанных текстур. Для 76×76/148×148 GND-сетки используется 720-метровое core window с двумя ведущими overlap samples; это допущение нужно подтвердить на дополнительных GND21 маршрутах. Полная конвертация всего маршрута ещё продолжается.
+**Экспорт рельефа в MSTS/Open Rails уже реализован в экспериментальном terrain-only режиме.** Для Trainz map asset с GND 21 программа создаёт terrain tiles .t, высоты _y.raw, маски _f.raw, маршрут .trk, пустую TrackDB .tdb, world-файлы .w и текстуры TERRTEX/terrain.ace и microtex.ace. Это настоящий маршрут с рельефом, но пока без путей, стрелок, дорог, зданий, сигналов, воды и оригинальных смешанных текстур. Для 76×76/148×148 GND-сетки используется 720-метровое core window с двумя ведущими overlap samples; это допущение можно переключить через --gnd-overlap-offset 1 или 2 и нужно подтвердить на дополнительных GND21 маршрутах. Полная конвертация всего маршрута ещё продолжается.
 
 Парсер и terrain-exporter GND пока поддерживают только версию 21. Форматы TRK/OBS/VTX только инвентаризируются: их внутренняя семантика ещё не преобразуется. Поэтому экспорт создаёт маршрут рельефа, а не полноценную копию всего исходного Trainz-маршрута.
 
@@ -92,7 +92,7 @@ trainz2msts terrain "D:\Routes\route.cdp" --json "D:\Reports\terrain.json"
 ### Экспорт рельефа в Open Rails (terrain-only)
 
 ```powershell
-trainz2msts convert "D:\Routes\route.cdp" "D:\Routes\ConvertedTerrain" --asset 0 --name "Converted route"
+trainz2msts convert "D:\Routes\route.cdp" "D:\Routes\ConvertedTerrain" --asset 0 --name "Converted route" --gnd-overlap-offset 2
 ```
 
 Папка назначения должна отсутствовать или быть пустой. Команда создаёт каталог маршрута с MSTS terrain tiles и базовыми файлами маршрута. Скопируйте его в папку ROUTES вашей установки MSTS/Open Rails. В этой версии переносятся только высоты GND21; TrackDB остаётся пустой, а пути, стрелки, дороги, здания, сигналы, вода и исходные смешанные текстуры пока не переносятся. Подробности: [docs/TERRAIN_EXPORT.md](docs/TERRAIN_EXPORT.md).

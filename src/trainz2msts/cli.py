@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     convert_cmd.add_argument("destination", type=Path, help="Новая или пустая папка маршрута")
     convert_cmd.add_argument("--asset", type=int, default=0, help="Номер asset из списка (начиная с 0)")
     convert_cmd.add_argument("--name", type=str, default=None, help="Отображаемое имя маршрута")
+    convert_cmd.add_argument("--gnd-overlap-offset", type=int, choices=(1, 2), default=2, help="Смещение core window в GND 76/148 сетке (1 или 2; по умолчанию 2)")
     args = parser.parse_args(argv)
 
     try:
@@ -89,6 +90,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.destination,
                     route_name=args.name or asset.username or args.destination.name,
                     progress=convert_progress,
+                    gnd_overlap_offset=args.gnd_overlap_offset,
                 )
                 print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
                 print(f"\nOpen Rails terrain route создан: {report.route_path}")

@@ -67,8 +67,15 @@ class TerrainConversionReport:
         return asdict(self)
 
 
-def parse_gnd_tile_heights(data: bytes, section: TerrainSectionRef) -> TerrainBoard:
+def parse_gnd_tile_heights(
+    data: bytes,
+    section: TerrainSectionRef,
+    *,
+    sample_offset: int = 2,
+) -> TerrainBoard:
     """Decode only the elevation and required framing from one GND 21 baseboard."""
+    if sample_offset not in (1, 2):
+        raise TerrainError("GND overlap offset должен быть равен 1 или 2.")
     label = section.filename
     reader = _Reader(data, label)
     version = reader.u32()
@@ -144,7 +151,7 @@ def parse_gnd_tile_heights(data: bytes, section: TerrainSectionRef) -> TerrainBo
         side=side,
         sample_side=sample_side,
         spacing=spacing,
-        sample_offset=2,
+        sample_offset=sample_offset,
         heights=heights,
         texture_kuids=tuple(texture_kuids),
         water_records=water_count,
@@ -650,8 +657,11 @@ def export_trainz_to_openrails(
     route_name: str | None = None,
     progress: Callable[[int, int, str], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
+    gnd_overlap_offset: int = 2,
 ) -> TerrainConversionReport:
     """Create a real MSTS/Open Rails terrain-only route from a Trainz GND 21 asset."""
+    if gnd_overlap_offset not in (1, 2):
+        raise TerrainError("GND overlap offset должен быть равен 1 или 2.")
     target = Path(destination).expanduser().resolve()
     route_id = _safe_route_id(target.name)
     display_name = (route_name or target.name or route_id).strip() or route_id
@@ -669,7 +679,7 @@ def export_trainz_to_openrails(
             data = read_file(section.filename)
         except (KeyError, FileNotFoundError) as exc:
             raise TerrainError(f"Не найден обязательный файл рельефа {section.filename}.") from exc
-        boards.append(parse_gnd_tile_heights(data, section))
+        boards.append(parse_gnd_tile_heights(data, section, sample_offset=gnd_overlap_offset))
         if progress:
             progress(number, len(index.sections), section.filename)
 
@@ -744,7 +754,7 @@ def export_trainz_to_openrails(
             "Пути, стрелки, track database, дороги, здания, растительность, сигналы и прочие объекты пока не перенесены.",
             "Исходные Trainz texture KUID и смешивание текстур пока не преобразуются; используется нейтральная terrain.ace.",
             "Водные записи Trainz сохранены в исходнике, но поверхности воды в этом экспорте не создаются.",
-            "Для GND 76×76/148×148 используется core window с двумя ведущими overlap samples и одним завершающим; это соответствует распространённой схеме baseboard overlap и требует сверки на реальных маршрутах GND21.",
+            f"Для GND 76×76/148×148 использован core window со смещением {gnd_overlap_offset} ведущих overlap samples; допустимы варианты 1 или 2, поскольку расположение трёх дополнительных точек следует сверить на конкретном маршруте.",
             "Маршрут создан с пустой TrackDB и предназначен для проверки геометрии рельефа в Open Rails.",
         ]
         report = TerrainConversionReport(
@@ -757,7 +767,7 @@ def export_trainz_to_openrails(
             min_height_m=min_height,
             max_height_m=max_height,
             max_height_quantization_error_m=max_error,
-            gnd_overlap_offset_samples=2,
+            gnd_overlap_offset_samples=gnd_overlap_offset,
             output_bytes=sum(path.stat().st_size for path in staging.rglob("*") if path.is_file()),
             warnings=warnings,
         )
