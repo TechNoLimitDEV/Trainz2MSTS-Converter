@@ -144,7 +144,7 @@ docs/                  техническая документация и дор
 
 ## Releases
 
-Официальные сборки будут публиковаться в [GitHub Releases](https://github.com/TechNoLimitDEV/Trainz2MSTS-Converter/releases). Тег вида vMAJOR.MINOR.PATCH запускает Windows-сборку лаунчера, GUI-конвертера, CLI worker, portable ZIP, EXE-установщика и MSI. Релиз не публикуется, если тесты или любой этап сборки завершились ошибкой.
+Официальные сборки будут публиковаться в [GitHub Releases](https://github.com/TechNoLimitDEV/Trainz2MSTS-Converter/releases). Тег вида vMAJOR.MINOR.PATCH запускает Windows-сборку лаунчера, GUI-конвертера, CLI worker, portable ZIP, EXE-установщика. Релиз не публикуется, если тесты или любой этап сборки завершились ошибкой.
 
 Лаунчер получает список релизов, позволяет устанавливать разные версии параллельно и проверяет самообновление по SHA-256. Подробности и состав артефактов: docs/RELEASES.md и docs/LAUNCHER.md.
 

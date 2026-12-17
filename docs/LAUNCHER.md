@@ -14,7 +14,7 @@
 
 ## Установка
 
-Скачайте Trainz2MSTS-Launcher-Setup-Windows-x64.exe или Trainz2MSTS-Launcher-Windows-x64.msi из GitHub Releases. Оба установщика работают в контексте текущего пользователя и не требуют прав администратора. Можно также запустить Trainz2MSTS-Launcher.exe напрямую.
+Скачайте Trainz2MSTS-Launcher-Setup-Windows-x64.exe из GitHub Releases. Установщик работает в контексте текущего пользователя и не требует прав администратора. Можно также запустить Trainz2MSTS-Launcher.exe напрямую.
 
 При первом запуске лаунчер подключится к GitHub Releases. Выберите опубликованную версию и нажмите «Установить версию». Установка скачивает Trainz2MSTS-Converter.exe, Trainz2MSTS-Worker.exe и SHA256SUMS.txt, проверяет контрольные суммы и только после этого размещает файлы в каталоге версии.
 
@@ -38,7 +38,7 @@
 
 ## Публикация новой версии
 
-Создайте и отправьте тег вида vMAJOR.MINOR.PATCH, например v0.1.0. Workflow .github/workflows/release.yml запускает тесты, собирает лаунчер, GUI-конвертер и CLI worker, создаёт portable ZIP, EXE installer, per-user MSI и SHA256SUMS.txt, затем прикрепляет артефакты к GitHub Release. Если тесты, сборка или создание установщиков завершаются ошибкой, публикация не выполняется.
+Создайте и отправьте тег вида vMAJOR.MINOR.PATCH, например v0.1.0. Workflow .github/workflows/release.yml запускает тесты, собирает лаунчер, GUI-конвертер и CLI worker, создаёт portable ZIP, EXE installer и SHA256SUMS.txt, затем прикрепляет артефакты к GitHub Release. Если тесты, сборка или создание установщиков завершаются ошибкой, публикация не выполняется.
 
 Лаунчер показывает все опубликованные релизы, включая prerelease. Чтобы обновить лаунчер автоматически, в последнем стабильном релизе должен присутствовать Trainz2MSTS-Launcher.exe.
 

@@ -18,6 +18,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -56,20 +57,11 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
           $sourceDir = (Resolve-Path dist).Path
           & $iscc "/DAppVersion=0.1.0-dev" "/DSourceDir=$sourceDir" installer\setup.iss
-      - name: Build MSI installer preview
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          dotnet tool install --global wix --version 4.0.5
-          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
-          wix build installer\Product.wxs -d ProductVersion=0.1.0 -d SourceDir=dist -o dist\Trainz2MSTS-Launcher-Windows-x64.msi
       - name: Upload Windows preview artifacts
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: Trainz2MSTS-Windows-preview
-          path: |
-            dist/*.exe
-            dist/*.msi
+          path: dist/*.exe
           if-no-files-found: error
           retention-days: 14

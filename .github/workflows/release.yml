@@ -11,6 +11,7 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,10 +27,8 @@ jobs:
         shell: pwsh
         run: |
           $fullVersion = $env:GITHUB_REF_NAME.TrimStart('v')
-          $msiVersion = ($fullVersion -split '[-+]')[0]
           Set-Content -Path src/trainz2msts/_build_info.py -Value ('__version__ = "' + $fullVersion + '"') -Encoding ascii
           "APP_VERSION=$fullVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "MSI_VERSION=$msiVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Run tests
         run: python -m pytest -q
       - name: Compile source files
@@ -49,12 +48,6 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
           $sourceDir = (Resolve-Path dist).Path
           & $iscc "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$sourceDir" installer\setup.iss
-      - name: Build per-user MSI installer
-        shell: pwsh
-        run: |
-          dotnet tool install --global wix --version 4.0.5
-          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
-          wix build installer\Product.wxs -d ProductVersion=$env:MSI_VERSION -d SourceDir=dist -o dist\Trainz2MSTS-Launcher-Windows-x64.msi
       - name: Prepare portable package and checksums
         shell: pwsh
         run: |
@@ -69,7 +62,6 @@ jobs:
             "Trainz2MSTS-Worker.exe",
             "Trainz2MSTS-Converter-Windows.zip",
             "Trainz2MSTS-Launcher-Setup-Windows-x64.exe",
-            "Trainz2MSTS-Launcher-Windows-x64.msi"
           )
           foreach ($name in $files) {
             $path = Join-Path "dist" $name
@@ -89,7 +81,6 @@ jobs:
             dist/Trainz2MSTS-Worker.exe
             dist/Trainz2MSTS-Converter-Windows.zip
             dist/Trainz2MSTS-Launcher-Setup-Windows-x64.exe
-            dist/Trainz2MSTS-Launcher-Windows-x64.msi
             dist/SHA256SUMS.txt
           body: |
             **Trainz2MSTS Converter — бесплатный проект TechNoLimitDEV.**
