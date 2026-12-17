@@ -367,24 +367,79 @@ def _terrain_descriptor(tile_name: str, floor: float, scale: float, has_flags: b
 
 
 def _validate_terrain_descriptor(data: bytes) -> None:
-    if len(data) < 41 or not data.startswith(b"SIMISA@@@@@@@@@@JINX0t6b______\r\n"):
+    header = b"SIMISA@@@@@@@@@@JINX0t6b______\r\n"
+    if len(data) < 41 or not data.startswith(header):
         raise TerrainError("Внутренняя ошибка: неверная SIMISA-сигнатура terrain tile.")
-    position = 32
-    token, length = struct.unpack_from("<iI", data, position)
-    if token != 136 or position + 8 + length != len(data):
-        raise TerrainError("Внутренняя ошибка: неверная длина контейнера terrain.")
-    end = position + 8 + length
-    position += 9
-    while position < end:
-        if position + 9 > end:
-            raise TerrainError("Внутренняя ошибка: обрезанный дочерний токен terrain.")
-        child_length = struct.unpack_from("<I", data, position + 4)[0]
-        child_end = position + 8 + child_length
-        if child_end > end:
-            raise TerrainError("Внутренняя ошибка: дочерний токен выходит за границы terrain.")
-        position = child_end
-    if position != end:
-        raise TerrainError("Внутренняя ошибка: структура terrain не выровнена.")
+
+    containers = {136, 139, 151, 152, 153, 155, 157, 158, 159, 163}
+    counted = {151, 153, 155, 158}
+
+    def validate_record(position: int, parent_end: int, depth: int = 0) -> tuple[int, int, list[int]]:
+        if depth > 12 or position + 9 > parent_end:
+            raise TerrainError("Внутренняя ошибка: обрезанный или слишком вложенный токен terrain.")
+        token, length = struct.unpack_from("<iI", data, position)
+        if length < 1:
+            raise TerrainError(f"Внутренняя ошибка: пустая длина токена {token}.")
+        record_end = position + 8 + length
+        if record_end > parent_end:
+            raise TerrainError(f"Внутренняя ошибка: токен {token} выходит за границы родителя.")
+
+        payload_start = position + 9  # token flags byte follows the 8-byte record header.
+        child_tokens: list[int] = []
+        if token in containers:
+            child_position = payload_start
+            expected_children = None
+            if token in counted:
+                if child_position + 4 > record_end:
+                    raise TerrainError(f"Внутренняя ошибка: нет счётчика в токене {token}.")
+                expected_children = struct.unpack_from("<i", data, child_position)[0]
+                child_position += 4
+            elif token == 152:
+                if child_position + 2 > record_end:
+                    raise TerrainError("Внутренняя ошибка: нет длины имени terrain shader.")
+                name_units = struct.unpack_from("<H", data, child_position)[0]
+                child_position += 2 + name_units * 2
+                if child_position > record_end:
+                    raise TerrainError("Внутренняя ошибка: обрезано имя terrain shader.")
+
+            while child_position < record_end:
+                child_position, child_token, _ = validate_record(child_position, record_end, depth + 1)
+                child_tokens.append(child_token)
+            if child_position != record_end:
+                raise TerrainError(f"Внутренняя ошибка: токены {token} не выровнены.")
+            if expected_children is not None and expected_children != len(child_tokens):
+                raise TerrainError(
+                    f"Внутренняя ошибка: в токене {token} заявлено {expected_children} записей, "
+                    f"фактически {len(child_tokens)}."
+                )
+        return record_end, token, child_tokens
+
+    end, token, children = validate_record(32, len(data))
+    if token != 136 or end != len(data):
+        raise TerrainError("Внутренняя ошибка: неверная длина корневого контейнера terrain.")
+    if children != [137, 251, 138, 139, 151, 157]:
+        raise TerrainError(f"Внутренняя ошибка: неожиданный набор terrain tokens: {children}.")
+
+
+def _validate_ace_texture(data: bytes) -> None:
+    if len(data) < 216 or not data.startswith(b"SIMISA@@@@@@@@@@"):
+        raise TerrainError("Внутренняя ошибка: неверная ACE texture signature.")
+    version, flags, width, height, surface_format, channels = struct.unpack_from("<6I", data, 16)
+    if version != 1 or flags != 0 or surface_format != 0x0E or channels != 3:
+        raise TerrainError("Внутренняя ошибка: неподдерживаемый ACE header.")
+    if width != 128 or height != 128:
+        raise TerrainError("Внутренняя ошибка: ACE texture должна быть 128×128.")
+    channel_table_end = 16 + 24 + 128 + channels * 16
+    row_bytes = width * channels
+    first_row = channel_table_end + height * 4
+    expected_size = first_row + height * row_bytes
+    if len(data) != expected_size:
+        raise TerrainError("Внутренняя ошибка: неверный размер ACE texture.")
+    for row in range(height):
+        offset = struct.unpack_from("<I", data, channel_table_end + row * 4)[0]
+        expected_offset = first_row - 16 + row * row_bytes
+        if offset != expected_offset:
+            raise TerrainError("Внутренняя ошибка: таблица ACE row offsets повреждена.")
 
 
 def _write_ace_texture(path: Path, *, micro: bool = False) -> None:
@@ -629,6 +684,8 @@ def export_trainz_to_openrails(
         terrain_texture_dir.mkdir()
         _write_ace_texture(terrain_texture_dir / "terrain.ace")
         _write_ace_texture(terrain_texture_dir / "microtex.ace", micro=True)
+        _validate_ace_texture((terrain_texture_dir / "terrain.ace").read_bytes())
+        _validate_ace_texture((terrain_texture_dir / "microtex.ace").read_bytes())
 
         valid_total = 0
         masked_total = 0
