@@ -170,6 +170,8 @@ class _HeightField:
         self.max_x = max(board.x for board in boards)
         self.min_y = min(board.y for board in boards)
         self.max_y = max(board.y for board in boards)
+        # Trainz horizontal coordinates: X grows south, Y grows east.
+        # MSTS horizontal coordinates: X grows east, Z grows north, hence Z = -Trainz X.
         self.east_size = (self.max_y - self.min_y + 1) * BOARD_METRES
         self.south_size = (self.max_x - self.min_x + 1) * BOARD_METRES
 

@@ -23,7 +23,7 @@ GND-массивы 76×76 и 148×148 содержат три дополните
 
 Команда:
 
-    trainz2msts convert "D:\Routes\route.cdp" "D:\Routes\ConvertedTerrain" --asset 0 --name "Converted route"
+    trainz2msts convert "D:\Routes\route.cdp" "D:\Routes\ConvertedTerrain" --asset 0 --name "Converted route" --gnd-overlap-offset 2
 
 Папка назначения должна отсутствовать или быть пустой. После создания скопируйте папку маршрута в ROUTES вашей установки MSTS/Open Rails.
 
@@ -42,6 +42,7 @@ GND-массивы 76×76 и 148×148 содержат три дополните
         w+xxxxxx+xxxxxx.w
       TERRTEX/
         terrain.ace
+        microtex.ace
         microtex.ace
       conversion-report.json
       README-CONVERSION.txt
